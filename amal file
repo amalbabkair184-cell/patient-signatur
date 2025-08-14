@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Signature Sheet</title>
+    <!-- Use Inter font from Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+
+        /* Custom scrollbar for the log container */
+        .log-container::-webkit-scrollbar {
+            width: 8px;
+        }
+
+
+        .log-container::-webkit-scrollbar-thumb {
+            background-color: #d1d5db;
+            border-radius: 4px;
+        }
+
+
+        .log-container::-webkit-scrollbar-track {
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+
+
+<body class="p-4 sm:p-8 flex items-center justify-center min-h-screen">
+
+
+    <div class="bg-white p-6 sm:p-10 rounded-xl shadow-lg w-full max-w-2xl">
+        <!-- Form Header -->
+        <div class="text-center mb-6">
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-800 mb-2">Patient Signature Sheet</h1>
+            <p class="text-gray-500 text-lg">Record patient signatures for each visit.</p>
+        </div>
+
+
+        <!-- Loading state for Firebase -->
+        <div id="loading-spinner" class="flex items-center justify-center h-48 hidden">
+            <div class="animate-spin rounded-full h-12 w-12 border-4 border-t-blue-500 border-gray-200"></div>
+        </div>
+
+
+        <!-- Form Section -->
+        <form id="signature-form" class="space-y-6 hidden">
+            <!-- Patient Name Dropdown -->
+            <div>
+                <label for="patient-name" class="block text-lg font-medium text-gray-700 mb-1">Patient Name</label>
+                <select id="patient-name" name="patient-name"
+                    class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out"
+                    required>
+                    <option value="" disabled selected>Select a patient</option>
+                    <option value="Ebtisam Sarhan">Ebtisam Sarhan</option>
+                    <option value="Amal Alzahrani">Amal Alzahrani</option>
+                    <option value="Homoud">Homoud</option>
+                    <option value="Mary Williams">Mary Williams</option>
+                    <option value="Alice Johnson">Alice Johnson</option>
+                    <option value="Bob Williams">Bob Williams</option>
+                    <option value="Sarah Brown">Sarah Brown</option>
+                </select>
+            </div>
+
+
+            <!-- Date Input -->
+            <div>
+                <label for="visit-date" class="block text-lg font-medium text-gray-700 mb-1">Date</label>
+                <input type="date" id="visit-date" name="visit-date"
+                    class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out"
+                    required>
+            </div>
+
+
+            <!-- Physical Therapist Name Dropdown -->
+            <div>
+                <label for="therapist-name" class="block text-lg font-medium text-gray-700 mb-1">Physical Therapist Name</label>
+                <select id="therapist-name" name="therapist-name"
+                    class="mt-1 block w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 transition duration-150 ease-in-out"
+                    required>
+                    <option value="" disabled selected>Select a therapist</option>
+                    <option value="Dr. Amal Ahmed">Dr. Amal Ahmed</option>
+                    <option value="Dr. Farah AlRasheed">Dr. Farah AlRasheed</option>
+                    <option value="Dr. Enas Alsolami">Dr. Enas Alsolami</option>
+                </select>
+            </div>
+
+
+            <!-- Patient Signature Field -->
+            <div>
+                <label for="signature-pad" class="block text-lg font-medium text-gray-700 mb-1">Patient Signature</label>
+                <div class="relative border border-gray-300 rounded-lg shadow-sm bg-white p-2">
+                    <canvas id="signature-pad" class="w-full h-48 border border-dashed border-gray-400 rounded-lg"></canvas>
+                </div>
+                <button type="button" id="clear-signature"
+                    class="mt-2 text-sm text-red-600 hover:text-red-800 font-semibold transition-colors duration-150">
+                    Clear Signature
+                </button>
+            </div>
+
+
+            <!-- Submit Button -->
+            <div>
+                <button type="submit"
+                    class="w-full bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out">
+                    Submit Signature
+                </button>
+            </div>
+        </form>
+
+
+        <!-- Success/Error Message Box -->
+        <div id="message-box" class="mt-6 hidden">
+            <div id="message-content"
+                class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg relative">
+                <p>Signature submitted successfully!</p>
+            </div>
+        </div>
+
+
+        <!-- Data Display Section -->
+        <div class="mt-8">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-semibold text-gray-800">Saved Signatures</h2>
+                <button id="audio-summary-button"
+                    class="bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-purple-500 transition duration-150 ease-in-out">
+                    Generate Audio Summary ✨
+                </button>
+            </div>
+            <p id="user-id-display" class="text-sm text-gray-500 mb-4"></p>
+            <div id="signatures-log" class="bg-gray-100 p-4 rounded-lg shadow-inner log-container max-h-96 overflow-y-auto">
+                <!-- Signature data will be dynamically added here -->
+            </div>
+            <div id="no-signatures-message" class="text-gray-500 text-center py-8 hidden">
+                No signatures logged yet.
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modals for LLM features -->
+    <div id="llm-modal-backdrop" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden flex items-center justify-center">
+        <div class="bg-white p-6 rounded-xl shadow-lg w-11/12 max-w-lg">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="llm-modal-title" class="text-xl font-semibold text-gray-800"></h3>
+                <button id="close-llm-modal" class="text-gray-500 hover:text-gray-700">&times;</button>
+            </div>
+            <div id="llm-modal-content">
+                <!-- Content will be injected here -->
+            </div>
+        </div>
+    </div>
+
+
+
+    <!-- Firebase SDK Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+
+        // --- Firebase Initialization and Auth ---
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+
+        // UI elements
+        const form = document.getElementById('signature-form');
+        const signaturesLog = document.getElementById('signatures-log');
+        const messageBox = document.getElementById('message-box');
+        const messageContent = document.getElementById('message-content');
+        const noSignaturesMessage = document.getElementById('no-signatures-message');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const audioSummaryButton = document.getElementById('audio-summary-button');
+        const llmModalBackdrop = document.getElementById('llm-modal-backdrop');
+        const llmModalTitle = document.getElementById('llm-modal-title');
+        const llmModalContent = document.getElementById('llm-modal-content');
+        const closeLlmModalButton = document.getElementById('close-llm-modal');
+
+
+        // Signature canvas elements
+        const canvas = document.getElementById('signature-pad');
+        const ctx = canvas.getContext('2d');
+        const clearButton = document.getElementById('clear-signature');
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+
+        // Set today's date as default
+        document.getElementById('visit-date').valueAsDate = new Date();
+
+
+        // Show loading spinner
+        loadingSpinner.classList.remove('hidden');
+
+
+        let userId = null;
+        let currentVisits = [];
+
+
+        /**
+         * Signs in the user using the provided token or anonymously if no token exists.
+         */
+        async function authenticateUser() {
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                userId = auth.currentUser.uid;
+                userIdDisplay.textContent = `User ID: ${userId}`;
+                form.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+                setupRealtimeListener();
+            } catch (error) {
+                console.error("Authentication error:", error);
+                loadingSpinner.classList.add('hidden');
+                form.innerHTML = '<p class="text-red-500 text-center">Authentication failed. Please try again later.</p>';
+            }
+        }
+
+
+        /**
+         * Sets up a real-time listener to update the UI whenever data changes in Firestore.
+         */
+        function setupRealtimeListener() {
+            if (!userId) {
+                console.error("User ID is not set. Cannot set up listener.");
+                return;
+            }
+
+
+            const privateCollectionPath = `artifacts/${appId}/users/${userId}/patient_signatures`;
+            const q = query(collection(db, privateCollectionPath));
+
+
+            onSnapshot(q, (snapshot) => {
+                let signatures = [];
+                snapshot.forEach((doc) => {
+                    signatures.push({ id: doc.id, ...doc.data() });
+                });
+                currentVisits = signatures;
+                displaySignatures(signatures);
+            }, (error) => {
+                console.error("Error listening to Firestore:", error);
+            });
+        }
+
+
+        /**
+         * Displays the list of saved signatures on the page.
+         * @param {Array<Object>} signatures The array of signature objects.
+         */
+        function displaySignatures(signatures) {
+            signaturesLog.innerHTML = ''; // Clear previous content
+
+
+            if (signatures.length === 0) {
+                noSignaturesMessage.classList.remove('hidden');
+                audioSummaryButton.disabled = true; // Disable audio button if no visits
+                audioSummaryButton.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                noSignaturesMessage.classList.add('hidden');
+                audioSummaryButton.disabled = false;
+                audioSummaryButton.classList.remove('opacity-50', 'cursor-not-allowed');
+                signatures.forEach(sig => {
+                    const signatureCard = document.createElement('div');
+                    signatureCard.className = 'bg-white p-4 rounded-lg shadow mb-2 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0';
+                    const visitDate = new Date(sig.date + 'T00:00:00').toLocaleDateString();
+                    signatureCard.innerHTML = `
+                        <div class="flex-grow space-y-2">
+                            <p class="font-medium text-gray-800">Date: <span class="font-normal text-gray-600">${visitDate}</span></p>
+                            <p class="font-medium text-gray-800">Patient: <span class="font-normal text-gray-600">${sig.patientName}</span></p>
+                            <p class="font-medium text-gray-800">Therapist: <span class="font-normal text-gray-600">${sig.therapistName}</span></p>
+                            <div class="mt-2 border border-gray-200 rounded-md p-1 bg-white max-w-xs">
+                                <img src="${sig.signatureImage}" alt="Patient Signature" class="w-full">
+                            </div>
+                        </div>
+                        <button class="summarize-button mt-4 sm:mt-0 bg-green-600 text-white font-semibold py-2 px-4 rounded-lg shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition duration-150 ease-in-out"
+                                data-patient="${sig.patientName}" data-therapist="${sig.therapistName}" data-date="${visitDate}">
+                            Summarize Visit ✨
+                        </button>
+                    `;
+                    signaturesLog.appendChild(signatureCard);
+                });
+            }
+        }
+
+
+        /**
+         * Displays a temporary message box.
+         * @param {string} message The message to display.
+         * @param {string} type The type of message ('success' or 'error').
+         */
+        function showMessage(message, type) {
+            messageContent.textContent = message;
+            if (type === 'success') {
+                messageContent.className = 'bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg relative';
+            } else if (type === 'error') {
+                messageContent.className = 'bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative';
+            }
+            messageBox.classList.remove('hidden');
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 5000);
+        }
+
+
+        /**
+         * Shows the LLM Modal with the given title and content.
+         * @param {string} title The title for the modal.
+         * @param {string} content The HTML content to display.
+         */
+        function showLlmModal(title, content) {
+            llmModalTitle.textContent = title;
+            llmModalContent.innerHTML = content;
+            llmModalBackdrop.classList.remove('hidden');
+        }
+
+
+        /**
+         * Hides the LLM Modal.
+         */
+        function hideLlmModal() {
+            llmModalBackdrop.classList.add('hidden');
+        }
+
+
+        // --- Gemini API Functions ---
+        async function generateVisitSummary(patientName, therapistName, date) {
+            showLlmModal("Generating Visit Summary...", '<div class="flex items-center justify-center py-8"><div class="animate-spin rounded-full h-12 w-12 border-4 border-t-blue-500 border-gray-200"></div></div>');
+
+
+            const prompt = `Generate a brief, professional, one-paragraph summary for a physical therapy visit with patient ${patientName} and therapist ${therapistName} on ${date}. The summary should be concise and focused on a general physical therapy session. Do not mention any specific conditions or treatments.`;
+            const chatHistory = [{ role: "user", parts: [{ text: prompt }] }];
+            const payload = { contents: chatHistory };
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (text) {
+                    llmModalContent.innerHTML = `<p class="text-gray-700">${text}</p>`;
+                } else {
+                    llmModalContent.innerHTML = '<p class="text-red-500">Error generating summary. Please try again.</p>';
+                }
+            } catch (error) {
+                console.error("API call error:", error);
+                llmModalContent.innerHTML = '<p class="text-red-500">Error connecting to the API. Please try again.</p>';
+            }
+        }
+
+
+        async function generateAudioSummary(visits) {
+            if (visits.length === 0) {
+                showMessage("No visits to summarize.", "error");
+                return;
+            }
+            showLlmModal("Generating Audio Summary...", '<div class="flex items-center justify-center py-8"><div class="animate-spin rounded-full h-12 w-12 border-4 border-t-purple-500 border-gray-200"></div></div>');
+
+
+            const summaryText = visits.map(visit => {
+                const visitDate = new Date(visit.date + 'T00:00:00').toLocaleDateString();
+                return `Visit on ${visitDate}. Patient: ${visit.patientName}. Therapist: ${visit.therapistName}.`;
+            }).join(' ');
+
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: `Read a cheerful summary of the following patient visit log:\n\n${summaryText}` }]
+                }],
+                generationConfig: {
+                    responseModalities: ["AUDIO"],
+                    speechConfig: {
+                        voiceConfig: { prebuiltVoiceConfig: { voiceName: "Puck" } }
+                    }
+                },
+                model: "gemini-2.5-flash-preview-tts"
+            };
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const audioData = result?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+                const mimeType = result?.candidates?.[0]?.content?.parts?.[0]?.inlineData?.mimeType;
+
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    const sampleRate = parseInt(mimeType.match(/rate=(\d+)/)[1], 10);
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    llmModalContent.innerHTML = `<audio controls class="w-full"><source src="${audioUrl}" type="audio/wav"></audio>`;
+                } else {
+                    llmModalContent.innerHTML = '<p class="text-red-500">Error generating audio. Please try again.</p>';
+                }
+            } catch (error) {
+                console.error("TTS API call error:", error);
+                llmModalContent.innerHTML = '<p class="text-red-500">Error connecting to the API. Please try again.</p>';
+            }
+        }
+       
+        // --- Audio Helper Functions ---
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+
+        function pcmToWav(pcmData, sampleRate) {
+            const numChannels = 1;
+            const bytesPerSample = 2;
+            const wavData = new Uint8Array(44 + pcmData.byteLength);
+            const view = new DataView(wavData.buffer);
+
+
+            function writeString(str, offset) {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            }
+
+
+            // RIFF chunk
+            writeString('RIFF', 0);
+            view.setUint32(4, 36 + pcmData.byteLength, true);
+            writeString('WAVE', 8);
+
+
+            // FMT chunk
+            writeString('fmt ', 12);
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true); // PCM format
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * numChannels * bytesPerSample, true);
+            view.setUint16(32, numChannels * bytesPerSample, true);
+            view.setUint16(34, bytesPerSample * 8, true); // Bits per sample
+
+
+            // data chunk
+            writeString('data', 36);
+            view.setUint32(40, pcmData.byteLength, true);
+            new Int16Array(wavData.buffer, 44).set(pcmData);
+
+
+            return new Blob([wavData], { type: 'audio/wav' });
+        }
+
+
+
+        // --- Canvas Drawing Logic ---
+        function getCanvasPosition(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let clientX, clientY;
+
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+
+        function draw(e) {
+            if (!isDrawing) return;
+
+
+            const { x, y } = getCanvasPosition(e);
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(x, y);
+            ctx.stroke();
+            [lastX, lastY] = [x, y];
+        }
+
+
+        function startDrawing(e) {
+            e.preventDefault(); // Prevent scrolling on touch devices
+            isDrawing = true;
+            const { x, y } = getCanvasPosition(e);
+            [lastX, lastY] = [x, y];
+        }
+
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+
+        // Set up canvas properties
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+        }
+
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', () => {
+            resizeCanvas();
+
+
+            // Mouse events
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', stopDrawing);
+            canvas.addEventListener('mouseout', stopDrawing);
+
+
+            // Touch events
+            canvas.addEventListener('touchstart', startDrawing);
+            canvas.addEventListener('touchmove', draw);
+            canvas.addEventListener('touchend', stopDrawing);
+
+
+            // Clear button
+            clearButton.addEventListener('click', () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            });
+        });
+
+
+        // --- Event Listener for Form Submission ---
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+
+            const patientName = document.getElementById('patient-name').value;
+            const visitDate = document.getElementById('visit-date').value;
+            const therapistName = document.getElementById('therapist-name').value;
+
+
+            // Check if signature pad is empty
+            const signatureImage = canvas.toDataURL('image/png');
+            if (signatureImage.length < 2000) { // A very simple check for an empty canvas
+                showMessage("Please provide a signature.", "error");
+                return;
+            }
+
+
+            try {
+                // Add a new document to the 'patient_signatures' collection
+                const privateCollectionPath = `artifacts/${appId}/users/${userId}/patient_signatures`;
+                await addDoc(collection(db, privateCollectionPath), {
+                    patientName: patientName,
+                    date: visitDate,
+                    therapistName: therapistName,
+                    signatureImage: signatureImage, // Save the signature as a base64 string
+                    createdAt: serverTimestamp()
+                });
+
+
+                showMessage("Signature submitted successfully!", "success");
+
+
+                // Reset the form and clear the canvas
+                form.reset();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                document.getElementById('visit-date').valueAsDate = new Date();
+
+
+            } catch (error) {
+                console.error("Error adding document:", error);
+                showMessage("Failed to submit signature. Please try again.", "error");
+            }
+        });
+
+
+        // --- Event Listeners for LLM buttons ---
+        signaturesLog.addEventListener('click', (e) => {
+            if (e.target.classList.contains('summarize-button')) {
+                const button = e.target;
+                const patientName = button.dataset.patient;
+                const therapistName = button.dataset.therapist;
+                const date = button.dataset.date;
+                generateVisitSummary(patientName, therapistName, date);
+            }
+        });
+
+
+        audioSummaryButton.addEventListener('click', () => {
+            generateAudioSummary(currentVisits);
+        });
+
+
+        closeLlmModalButton.addEventListener('click', hideLlmModal);
+        llmModalBackdrop.addEventListener('click', (e) => {
+            if (e.target === llmModalBackdrop) {
+                hideLlmModal();
+            }
+        });
+
+
+        // Start the authentication process
+        authenticateUser();
+    </script>
+</body>
+
